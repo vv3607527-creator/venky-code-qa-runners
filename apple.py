@@ -25,6 +25,38 @@ def insert(before, content):
     require(script.count(before) == 1, "Unexpected upstream driver")
     script = script.replace(before, content + before, 1)
 
+# Compare the prior passing AXe environment with today's default Homebrew
+# version. Pin the historical upstream tap before its unchanged install.
+if os.environ.get("QA_AXE") == "2.3.0":
+    require(os.environ["QA_SIM_CASE"] == "live_agent_loop_sees_points_and_acts", "Agent only")
+    insert("  HOMEBREW_NO_AUTO_UPDATE=1 brew install cameroncooke/axe/axe\n  axe --version\n  bounded() {", r'''  export HOMEBREW_NO_AUTO_UPDATE=1
+  brew tap cameroncooke/axe
+  tapdir=$(brew --repo cameroncooke/axe)
+  commit=36f8b8e60ce1c15a808c92eb15371679c7fc62a5
+  git -C "$tapdir" fetch --no-tags --depth=1 https://github.com/cameroncooke/homebrew-axe.git "$commit"
+  git -C "$tapdir" checkout --detach "$commit"
+  test "$(git -C "$tapdir" rev-parse HEAD)" = "$commit"
+  grep -Fq '557bdd7b2b97e1f84ec316e45ab5614f00f37b43f20283a23a50173d039d6c8e' "$tapdir/Formula/axe.rb"
+''')
+    insert("  bounded() {", '''  axe --version 2>&1 | grep -F '2.3.0'
+''')
+
+# Read only fixed marker counts from the synthetic simulator. Never use a
+# later reading to satisfy a failed application assertion.
+if os.environ["QA_SIM_CASE"] == "live_agent_loop_sees_points_and_acts":
+    def observe(label, path):
+        return """  python3 - %s "$RUNNER_TEMP/%s" <<'PY'
+import pathlib, sys
+s = pathlib.Path(sys.argv[2]).read_text(errors="replace")
+print("AXE_STATE", sys.argv[1], "General", s.count('"General"'), "Settings", s.count('"Settings"'), "home", s.count("Home screen icons"))
+PY
+""" % (label, path)
+    insert("    probe home-button axe", observe("before-home", "settings-accessibility.log"))
+    insert('  echo "Simulator-related process state', observe("before-test", "accessibility.log"))
+    insert("  grep -Eq '^test result: ok\\. 1 passed' \"$RUNNER_TEMP/sim-case.log\"", '''  if (( failed != 0 )); then
+    probe post-failure axe describe-ui --udid "$id"
+''' + observe("after-failure", "post-failure.log") + '''  fi
+''')
 # The native runtime selector prefers the newest supported Duo (including the
 # separate iPhone19-4 runtime). Use only the matched Xcode / iOS pair.
 if os.environ.get("QA_DUO_RUNTIME") == "27.2":
