@@ -65,7 +65,30 @@ if os.environ.get("QA_DUO_RUNTIME") == "27.2":
 ''')
 # A booted device can still have a busy SpringBoard. Sample the host before
 # loading AXe, keeping the original boot and every service deadline intact.
-insert("  # First launch loads the AXe frameworks.", r'''  echo "Observing post-boot services before framework discovery"
+if os.environ.get("QA_REQUIRE_QUIET") == "true":
+    # Cold compilation runs before the 25-minute test step. Warm discovery
+    # stays in that step. Never substitute a quiet sample for a service probe.
+    insert("  # First launch loads the AXe frameworks.", '''  echo "Bounded load observation enabled"
+  sysctl vm.swapusage
+  sleep 90
+''')
+    insert('  selected_booted() {', '''  python3 - <<'PY'
+import os, sys, time
+end = time.monotonic() + 900
+while True:
+    load = os.getloadavg()[0]
+    print("Preflight load average", round(load, 2), flush=True)
+    if load < 10:
+        print("Host load below 10. Starting the mandatory probes.", flush=True)
+        break
+    left = end - time.monotonic()
+    if left <= 0:
+        sys.exit("::error::No quiet host before readiness deadline. Original case untested.")
+    time.sleep(min(left, 30))
+PY
+''')
+else:
+    insert("  # First launch loads the AXe frameworks.", r'''  echo "Observing post-boot services before framework discovery"
   sysctl vm.swapusage
   sleep 90
   run_quiet_check() {
@@ -81,10 +104,10 @@ PY
     sleep 15
   done
 ''')
-insert('  warm=0\n  bounded 40 axe', '''  if [[ $family == duo ]]; then sleep 80; fi
+    insert('  warm=0\n  bounded 40 axe', '''  if [[ $family == duo ]]; then sleep 80; fi
   sleep 35
 ''')
-insert('  selected_booted() {', '''  sleep 12
+    insert('  selected_booted() {', '''  sleep 12
   if [[ $family == duo ]]; then
     for sample in 1 2 3 4; do
       if run_quiet_check; then break; fi
