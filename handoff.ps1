@@ -28,3 +28,6 @@ for ($index = 1; $index -le 12; $index++) {
 }
 Write-Output "HANDOFF one responsive original PID and HWND, secondary exited, consecutive queue samples=$consecutive"
 # Original foreground, hit-test, ownership and per-input checks follow.
+if ($env:QA_DESKTOP_COMPARE -eq 'true') {
+    & "$PSScriptRoot/focus.ps1" -Target $Application -Window $hwnd
+}
