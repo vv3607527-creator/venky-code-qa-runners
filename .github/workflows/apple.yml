@@ -7,7 +7,7 @@ on:
         required: true
         type: choice
         default: remaining
-        options: [remaining, phones, fold, agent, boot, tap, latestfold, latesttap, prioragent, quiet, quietfold, quietagent]
+        options: [remaining, phones, fold, agent, boot, tap, latestfold, latesttap, prioragent, quiet, quietfold, quietagent, quietlatest]
 permissions:
   contents: read
 jobs:
@@ -26,7 +26,7 @@ jobs:
       LAB: sim-headless
       QA_REQUIRE_QUIET: ${{ startsWith(inputs.suite, 'quiet') && 'true' || 'false' }}
       QA_AXE: ${{ inputs.suite == 'prioragent' && '2.3.0' || 'current' }}
-      QA_DUO_RUNTIME: ${{ startsWith(inputs.suite, 'latest') && '27.2' || '27.1' }}
+      QA_DUO_RUNTIME: ${{ (startsWith(inputs.suite, 'latest') || inputs.suite == 'quietlatest') && '27.2' || '27.1' }}
       QA_SIM_CASE: ${{ matrix.test }}
     steps:
       - name: Check out runner scripts
@@ -66,7 +66,7 @@ jobs:
         timeout-minutes: 12
         run: |
           version=27.2
-          if [[ $QA_SIM_CASE == live_duo_* ]]; then version=27.1; fi
+          if [[ $QA_SIM_CASE == live_duo_* ]]; then version="$QA_DUO_RUNTIME"; fi
           export DEVELOPER_DIR="/Applications/Xcode_$version.app/Contents/Developer"
           test -d "$DEVELOPER_DIR"
           cargo test --locked --manifest-path src-tauri/Cargo.toml --lib --no-run
