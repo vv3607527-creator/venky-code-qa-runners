@@ -7,7 +7,7 @@ on:
         type: choice
         required: true
         default: both
-        options: [both, agent, fold]
+        options: [both, agent, max, fold]
 permissions:
   contents: read
 jobs:
@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: ${{ fromJSON(inputs.suite == 'both' && '["live_agent_loop_sees_points_and_acts","live_duo_folds_shows_both_displays_and_taps_the_inner_one"]' || inputs.suite == 'agent' && '["live_agent_loop_sees_points_and_acts"]' || '["live_duo_folds_shows_both_displays_and_taps_the_inner_one"]') }}
+        test: ${{ fromJSON(inputs.suite == 'both' && '["live_agent_loop_sees_points_and_acts","live_duo_folds_shows_both_displays_and_taps_the_inner_one"]' || (inputs.suite == 'agent' || inputs.suite == 'max') && '["live_agent_loop_sees_points_and_acts"]' || '["live_duo_folds_shows_both_displays_and_taps_the_inner_one"]') }}
     env:
       CARGO_PROFILE_TEST_DEBUG: '0'
       CARGO_INCREMENTAL: '0'
@@ -29,6 +29,7 @@ jobs:
       QA_PHONE_XCODE: '27.2'
       QA_DUO_RUNTIME: ${{ startsWith(matrix.test, 'live_duo_') && '27.2' || '27.1' }}
       QA_AXE: current
+      QA_PROFILE: ${{ inputs.suite }}
     steps:
       - name: Check out runner scripts
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
