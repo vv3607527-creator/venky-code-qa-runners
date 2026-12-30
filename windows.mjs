@@ -42,7 +42,8 @@ if (web) {
     additionalBrowserArgs:'--remote-debugging-address=127.0.0.1 --remote-debugging-port=49220'});
   writeFileSync(conf,JSON.stringify(config,null,2)+'\n');
   extend('scripts/qa/windows-webview.mjs', [
-    ['  await settings.getByRole(\'button\', { name: \'Back to the workspace\'', load('../recorder.inc.mjs')]
+    ['  await settings.getByRole(\'button\', { name: \'Back to the workspace\'', load('../recorder.inc.mjs')],
+    ['} finally {\n  await browser.close();', load('../shortcuts.inc.mjs')]
   ]);
 } else {
   extend('scripts/qa/window.ps1', [
