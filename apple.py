@@ -59,6 +59,10 @@ PY
 ''')
 # The native runtime selector prefers the newest supported Duo (including the
 # separate iPhone19-4 runtime). Use only the matched Xcode / iOS pair.
+if os.environ.get("QA_PHONE_XCODE") == "27.1":
+    require(os.environ["QA_SIM_CASE"] == "live_agent_loop_sees_points_and_acts", "Agent only")
+    insert('    export DEVELOPER_DIR="/Applications/Xcode_$version.app', '''    if [[ $family == phone ]]; then version=27.1; fi
+''')
 if os.environ.get("QA_DUO_RUNTIME") == "27.2":
     require(os.environ["QA_SIM_CASE"].startswith("live_duo_"), "Duo only")
     insert('    export DEVELOPER_DIR="/Applications/Xcode_$version.app', '''    if [[ $family == duo ]]; then version=27.2; fi
