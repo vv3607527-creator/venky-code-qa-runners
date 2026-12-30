@@ -7,7 +7,7 @@ on:
         type: choice
         default: both
         required: true
-        options: [both, stock, recorder, desktop]
+        options: [both, stock, recorder, desktop, launcher]
 permissions:
   contents: read
 jobs:
@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: ${{ fromJSON(inputs.suite == 'both' && '["stock","recorder"]' || inputs.suite == 'desktop' && '["desktop"]' || inputs.suite == 'stock' && '["stock"]' || '["recorder"]') }}
+        mode: ${{ fromJSON(inputs.suite == 'both' && '["stock","recorder"]' || inputs.suite == 'launcher' && '["launcher"]' || inputs.suite == 'desktop' && '["desktop"]' || inputs.suite == 'stock' && '["stock"]' || '["recorder"]') }}
     env:
       EXPECTED_ARCH: arm64
       RELEASE_TARGET: windows-aarch64
@@ -30,6 +30,7 @@ jobs:
       QA_CAPTURE: 'true'
       QA_INTERACT: 'true'
       QA_WINDOWS_WORKSPACE: 'true'
+      QA_LAUNCHER_COMPARE: ${{ matrix.mode == 'launcher' && 'true' || 'false' }}
       QA_DESKTOP_COMPARE: ${{ matrix.mode == 'desktop' && 'true' || 'false' }}
       QA_WINDOWS_KEYBOARD_ARM: ${{ matrix.mode != 'recorder' && 'true' || 'false' }}
       QA_WEBVIEW_PORT: ${{ matrix.mode == 'recorder' && '49220' || '' }}
@@ -75,7 +76,7 @@ jobs:
           if ($LASTEXITCODE) {throw 'QA driver preparation failed'}
           node --check scripts/qa/windows-webview.mjs
           if ($LASTEXITCODE) {throw 'CDP driver invalid'}
-          foreach ($file in '../hotkey.ps1','../handoff.ps1','../focus.ps1','scripts/release/check-windows.ps1','scripts/qa/window.ps1') {
+          foreach ($file in '../hotkey.ps1','../handoff.ps1','../focus.ps1','../launcher.ps1','scripts/release/check-windows.ps1','scripts/qa/window.ps1') {
             $problems = $null
             [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path -LiteralPath $file).Path, [ref]$null, [ref]$problems)
             if ($problems.Count) { throw "Invalid PowerShell in $file" }
