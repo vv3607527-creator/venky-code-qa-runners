@@ -7,7 +7,7 @@ on:
         required: true
         type: choice
         default: remaining
-        options: [remaining, phones, fold, agent, boot, tap, latestfold, latesttap, prioragent, quiet, quietfold, quietagent, quietlatest]
+        options: [remaining, phones, fold, agent, boot, tap, latestfold, latesttap, prioragent, quiet, quietfold, quietagent, quietlatest, quietprior, quietphone]
 permissions:
   contents: read
 jobs:
@@ -19,13 +19,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: ${{ fromJSON(inputs.suite == 'quiet' && '["live_agent_loop_sees_points_and_acts","live_duo_folds_shows_both_displays_and_taps_the_inner_one"]' || inputs.suite == 'remaining' && '["live_booted_simulator_answers_every_call","live_agent_loop_sees_points_and_acts","live_duo_folds_shows_both_displays_and_taps_the_inner_one"]' || inputs.suite == 'phones' && '["live_booted_simulator_answers_every_call","live_agent_loop_sees_points_and_acts"]' || (inputs.suite == 'agent' || inputs.suite == 'prioragent' || inputs.suite == 'quietagent') && '["live_agent_loop_sees_points_and_acts"]' || inputs.suite == 'boot' && '["live_booted_simulator_answers_every_call"]' || (inputs.suite == 'tap' || inputs.suite == 'latesttap') && '["live_duo_taps_by_label_and_point_on_the_inner_display"]' || '["live_duo_folds_shows_both_displays_and_taps_the_inner_one"]') }}
+        test: ${{ fromJSON(inputs.suite == 'quiet' && '["live_agent_loop_sees_points_and_acts","live_duo_folds_shows_both_displays_and_taps_the_inner_one"]' || inputs.suite == 'remaining' && '["live_booted_simulator_answers_every_call","live_agent_loop_sees_points_and_acts","live_duo_folds_shows_both_displays_and_taps_the_inner_one"]' || inputs.suite == 'phones' && '["live_booted_simulator_answers_every_call","live_agent_loop_sees_points_and_acts"]' || (inputs.suite == 'agent' || inputs.suite == 'prioragent' || inputs.suite == 'quietagent' || inputs.suite == 'quietprior' || inputs.suite == 'quietphone') && '["live_agent_loop_sees_points_and_acts"]' || inputs.suite == 'boot' && '["live_booted_simulator_answers_every_call"]' || (inputs.suite == 'tap' || inputs.suite == 'latesttap') && '["live_duo_taps_by_label_and_point_on_the_inner_display"]' || '["live_duo_folds_shows_both_displays_and_taps_the_inner_one"]') }}
     env:
       CARGO_PROFILE_TEST_DEBUG: '0'
       CARGO_INCREMENTAL: '0'
       LAB: sim-headless
+      QA_PHONE_XCODE: ${{ inputs.suite == 'quietphone' && '27.1' || '27.2' }}
       QA_REQUIRE_QUIET: ${{ startsWith(inputs.suite, 'quiet') && 'true' || 'false' }}
-      QA_AXE: ${{ inputs.suite == 'prioragent' && '2.3.0' || 'current' }}
+      QA_AXE: ${{ (inputs.suite == 'prioragent' || inputs.suite == 'quietprior') && '2.3.0' || 'current' }}
       QA_DUO_RUNTIME: ${{ (startsWith(inputs.suite, 'latest') || inputs.suite == 'quietlatest') && '27.2' || '27.1' }}
       QA_SIM_CASE: ${{ matrix.test }}
     steps:
@@ -65,7 +66,7 @@ jobs:
         working-directory: candidate
         timeout-minutes: 12
         run: |
-          version=27.2
+          version="$QA_PHONE_XCODE"
           if [[ $QA_SIM_CASE == live_duo_* ]]; then version="$QA_DUO_RUNTIME"; fi
           export DEVELOPER_DIR="/Applications/Xcode_$version.app/Contents/Developer"
           test -d "$DEVELOPER_DIR"
