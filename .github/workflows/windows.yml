@@ -1,0 +1,97 @@
+name: Windows ARM64 installed application
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Fresh ARM64 installation checks
+        type: choice
+        default: both
+        required: true
+        options: [both, stock, recorder]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'vv3607527-creator/venky-code-qa-runners' && github.repository_id == '1517712858' && github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main'
+    name: ARM64 ${{ matrix.mode }}
+    runs-on: windows-11-arm
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ${{ fromJSON(inputs.suite == 'both' && '["stock","recorder"]' || inputs.suite == 'stock' && '["stock"]' || '["recorder"]') }}
+    env:
+      EXPECTED_ARCH: arm64
+      RELEASE_TARGET: windows-aarch64
+      PUBLISHING: 'false'
+      CARGO_PROFILE_RELEASE_LTO: 'false'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: '0'
+      QA_CAPTURE: 'true'
+      QA_INTERACT: 'true'
+      QA_WINDOWS_WORKSPACE: 'true'
+      QA_WINDOWS_KEYBOARD_ARM: ${{ matrix.mode == 'stock' && 'true' || 'false' }}
+      QA_WEBVIEW_PORT: ${{ matrix.mode == 'recorder' && '49220' || '' }}
+    steps:
+      - name: Check out runner scripts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check out pinned public candidate
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: vv3607527-creator/venky-code
+          ref: 69788707a4bb99c02b73a7342e4559118b3f8e29
+          path: candidate
+          persist-credentials: false
+      - name: Verify candidate and host
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(git -C candidate rev-parse HEAD)" = '69788707a4bb99c02b73a7342e4559118b3f8e29'
+          echo "Harness $(git rev-parse HEAD) candidate $(git -C candidate rev-parse HEAD)"
+          echo "Host $RUNNER_OS $RUNNER_ARCH"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
+        with:
+          components: clippy
+      - name: Install locked dependencies and run release tool tests
+        working-directory: candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --no-audit
+          npm run test:release
+      - name: Validate QA driver and guard input ownership
+        working-directory: candidate
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node ../windows.mjs
+          if ($LASTEXITCODE) {throw 'QA driver preparation failed'}
+          node --check scripts/qa/windows-webview.mjs
+          if ($LASTEXITCODE) {throw 'CDP driver invalid'}
+          foreach ($file in '../hotkey.ps1','../handoff.ps1','scripts/release/check-windows.ps1','scripts/qa/window.ps1') {
+            $problems = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path -LiteralPath $file).Path, [ref]$null, [ref]$problems)
+            if ($problems.Count) { throw "Invalid PowerShell in $file" }
+          }
+      - name: Build a fresh unsigned ARM64 installer
+        working-directory: candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/release/build.mjs
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          mkdir assets
+          cp "release/$version"/VENKY-Windows-arm64-setup.exe{,.sha256} assets/
+          git diff --exit-code HEAD -- src-tauri/src src
+      - name: Test registration, workspace and uninstall
+        working-directory: candidate
+        shell: pwsh
+        timeout-minutes: 10
+        run: ./scripts/release/check-windows.ps1
