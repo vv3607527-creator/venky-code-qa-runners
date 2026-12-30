@@ -66,16 +66,17 @@ PY
   if [[ $family == phone ]]; then
     test "$runtime" = com.apple.CoreSimulator.SimRuntime.iOS-27-2
     device_type=$(python3 - "$RUNNER_TEMP/sim-list.json" "$runtime" <<'PY'
-import json,sys
+import json,os,sys
 data=json.load(open(sys.argv[1]))
 available={t["identifier"] for t in data["devicetypes"]}
 phones={d["name"]:d.get("deviceTypeIdentifier") for d in data["devices"][sys.argv[2]] if d.get("isAvailable")}
-for name in ("iPhone 17e","iPhone 18 Pro"):
+profiles = ("iPhone 18 Pro Max",) if os.environ.get("QA_PROFILE") == "max" else ("iPhone 17e","iPhone 18 Pro")
+for name in profiles:
     if phones.get(name) in available:
         print(phones[name])
         break
 else:
-    sys.exit("No compatible smaller phone")
+    sys.exit("Requested phone profile unavailable")
 PY
 )
   fi
