@@ -25,6 +25,12 @@ def insert(before, content):
     require(script.count(before) == 1, "Unexpected upstream driver")
     script = script.replace(before, content + before, 1)
 
+# The native runtime selector prefers the newest supported Duo (including the
+# separate iPhone19-4 runtime). Use only the matched Xcode / iOS pair.
+if os.environ.get("QA_DUO_RUNTIME") == "27.2":
+    require(os.environ["QA_SIM_CASE"].startswith("live_duo_"), "Duo only")
+    insert('    export DEVELOPER_DIR="/Applications/Xcode_$version.app', '''    if [[ $family == duo ]]; then version=27.2; fi
+''')
 # A booted device can still have a busy SpringBoard. Sample the host before
 # loading AXe, keeping the original boot and every service deadline intact.
 insert("  # First launch loads the AXe frameworks.", r'''  echo "Observing post-boot services before framework discovery"
