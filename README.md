@@ -12,7 +12,9 @@ Use the Actions tab to start a check. The workflows run only on standard hosted 
 
 The workflows are intentionally manual. Each check uses the exact candidate SHA. The verification repository's own SHA identifies the test setup.
 
-**Three of the four live Xcode cases have passed at least once on the candidate.** The iPhone agent case, stability under load, Duo 27.2 and Windows ARM64 foreground activation remain open. Release is blocked.
+**[All four live Xcode cases have now passed at least once across the tested runtimes.](FOLLOWUP.md)** The follow-up includes the iPhone agent result, independent foreground checks and the seven package links. Release remains blocked. The older runs below are retained for comparison.
+
+The [display workflow](https://github.com/vv3607527-creator/venky-code-qa-runners/actions/workflows/display.yml) uses Xcode 27.2. Select `agent` for the smaller phone, `max` for the iPhone 18 Pro Max, `fold` for the Duo or `both` for the smaller phone and Duo. The stock Windows controls use `desktop` and `launcher`.
 
 ## Reproducing the checks
 
