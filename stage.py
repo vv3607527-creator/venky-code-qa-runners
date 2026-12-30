@@ -31,8 +31,16 @@ check = r'''  echo "Checking the active simulator display before the first acces
     probe axe-displays axe displays --udid "$id"
     test -s "$RUNNER_TEMP/axe-displays.log"
   else
-    probe core-displays xcrun devicectl device info displays --device "$id" --json-output -
-    python3 - "$RUNNER_TEMP/core-displays.log" <<'PY'
+    # probe() combines stdout and diagnostics. Let devicectl write just its
+    # machine-readable result to a separate file, leaving that log intact.
+    panel_json="$RUNNER_TEMP/core-displays.json"
+    test ! -e "$panel_json"
+    probe core-displays xcrun devicectl device info displays --device "$id" --json-output "$panel_json"
+    if (( failed != 0 )) || [[ ! -s "$panel_json" ]]; then
+      echo "::error::CoreDevice returned no independent screen inventory"
+      exit 1
+    fi
+    python3 - "$panel_json" <<'PY'
 import json, sys
 rows = [d for d in json.load(open(sys.argv[1]))["result"]["displays"] if d["name"].startswith("LCD")]
 active = [d for d in rows if d.get("active") is True]
