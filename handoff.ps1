@@ -31,3 +31,6 @@ Write-Output "HANDOFF one responsive original PID and HWND, secondary exited, co
 if ($env:QA_DESKTOP_COMPARE -eq 'true') {
     & "$PSScriptRoot/focus.ps1" -Target $Application -Window $hwnd
 }
+if ($env:QA_LAUNCHER_COMPARE -eq 'true') {
+    & "$PSScriptRoot/launcher.ps1" -Target $Application -Window $hwnd
+}
