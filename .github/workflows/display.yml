@@ -1,0 +1,84 @@
+name: Xcode 27.2 display readiness
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Isolated native case
+        type: choice
+        required: true
+        default: both
+        options: [both, agent, fold]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'vv3607527-creator/venky-code-qa-runners' && github.repository_id == '1517712858' && github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main'
+    name: ${{ matrix.test }}
+    runs-on: xcode-27
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        test: ${{ fromJSON(inputs.suite == 'both' && '["live_agent_loop_sees_points_and_acts","live_duo_folds_shows_both_displays_and_taps_the_inner_one"]' || inputs.suite == 'agent' && '["live_agent_loop_sees_points_and_acts"]' || '["live_duo_folds_shows_both_displays_and_taps_the_inner_one"]') }}
+    env:
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+      LAB: sim-headless
+      QA_SIM_CASE: ${{ matrix.test }}
+      QA_REQUIRE_QUIET: 'true'
+      QA_PHONE_XCODE: '27.2'
+      QA_DUO_RUNTIME: ${{ startsWith(matrix.test, 'live_duo_') && '27.2' || '27.1' }}
+      QA_AXE: current
+    steps:
+      - name: Check out runner scripts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check out pinned public candidate
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: vv3607527-creator/venky-code
+          ref: 69788707a4bb99c02b73a7342e4559118b3f8e29
+          path: candidate
+          persist-credentials: false
+      - name: Verify candidate and host
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(git -C candidate rev-parse HEAD)" = '69788707a4bb99c02b73a7342e4559118b3f8e29'
+          echo "Harness $(git rev-parse HEAD) candidate $(git -C candidate rev-parse HEAD)"
+          echo "Host $RUNNER_OS $RUNNER_ARCH"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
+        with:
+          components: clippy
+      - name: Check strictly additive setup
+        working-directory: candidate
+        run: python3 ../apple.py && python3 ../stage.py
+      - name: Prepare frontend
+        working-directory: candidate
+        run: npm ci --no-audit && npm run build
+      - name: Precompile the exact Rust tests before observing host load
+        working-directory: candidate
+        timeout-minutes: 12
+        run: |
+          version="$QA_PHONE_XCODE"
+          if [[ $QA_SIM_CASE == live_duo_* ]]; then version="$QA_DUO_RUNTIME"; fi
+          export DEVELOPER_DIR="/Applications/Xcode_$version.app/Contents/Developer"
+          test -d "$DEVELOPER_DIR"
+          cargo test --locked --manifest-path src-tauri/Cargo.toml --lib --no-run
+      - name: First boot and background indexing on the fresh guest
+        working-directory: candidate
+        timeout-minutes: 14
+        run: bash "$RUNNER_TEMP/boot.sh"
+      - name: Verify simulator and run the original live case
+        working-directory: candidate
+        timeout-minutes: 25
+        run: bash "$RUNNER_TEMP/verify.sh"
+      - name: Verify unchanged native source and tests
+        if: always()
+        working-directory: candidate
+        run: git diff --exit-code HEAD -- src-tauri scripts/qa/tool-tests.sh
