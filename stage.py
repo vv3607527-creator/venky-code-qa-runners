@@ -25,14 +25,69 @@ gate = driver[start:end]
 driver = driver[:start] + driver[end:]
 anchor = "  # First launch loads the AXe frameworks."
 require(driver.count(anchor) == 1, "Unexpected warm-up location")
+# Use the panel source the app actually uses for Duo (simulator/duo.rs).
 check = r'''  echo "Checking the active simulator display before the first accessibility request"
-  probe axe-displays axe displays --udid "$id"
-  if (( failed != 0 )) || [[ ! -s "$RUNNER_TEMP/axe-displays.log" ]]; then
+  if [[ $family == phone ]]; then
+    probe axe-displays axe displays --udid "$id"
+    test -s "$RUNNER_TEMP/axe-displays.log"
+  else
+    probe core-displays xcrun devicectl device info displays --device "$id" --json-output -
+    python3 - "$RUNNER_TEMP/core-displays.log" <<'PY'
+import json, sys
+rows = [d for d in json.load(open(sys.argv[1]))["result"]["displays"] if d["name"].startswith("LCD")]
+active = [d for d in rows if d.get("active") is True]
+print("PANELS count", len(rows), "active", len(active), "primary", [d.get("primary") for d in active])
+if len(rows) != 2 or len(active) != 1 or len({d["displayId"] for d in rows}) != 2:
+    sys.exit("Two distinct LCDs and one active display required")
+PY
+    # Separate compatibility measurement. AXe does not operate the inner
+    # panel. The mandatory AXe describe-ui probe below remains compulsory.
+    comparison=0
+    bounded 40 axe displays --udid "$id" > "$RUNNER_TEMP/axe-comparison.log" 2>&1 || comparison=$?
+    echo "AXE_LAYOUT diagnostic exit=$comparison"
+    if grep -Fq "inconsistent screen layout" "$RUNNER_TEMP/axe-comparison.log"; then
+      echo "AXE_LAYOUT inconsistent screen layout"
+    fi
+  fi
+  if (( failed != 0 )); then
     echo "::error::Missing settled display. No AX accessibility call or live test."
     exit 1
   fi
 '''
 driver = driver.replace(anchor, gate + check + anchor, 1)
+anchor = '  echo "Case $QA_SIM_CASE; runtime'
+require(driver.count(anchor) == 1, "Unexpected selection")
+driver = driver.replace(anchor, r'''  python3 - "$RUNNER_TEMP/sim-list.json" "$runtime" <<'PY'
+import json,sys
+data=json.load(open(sys.argv[1]))
+entry=next(r for r in data["runtimes"] if r["identifier"]==sys.argv[2] and r["isAvailable"])
+print("RUNTIME", entry["identifier"], "build", entry.get("buildversion", "unreported"))
+PY
+  if [[ $family == phone ]]; then
+    test "$runtime" = com.apple.CoreSimulator.SimRuntime.iOS-27-2
+    device_type=$(python3 - "$RUNNER_TEMP/sim-list.json" "$runtime" <<'PY'
+import json,sys
+data=json.load(open(sys.argv[1]))
+available={t["identifier"] for t in data["devicetypes"]}
+phones={d["name"]:d.get("deviceTypeIdentifier") for d in data["devices"][sys.argv[2]] if d.get("isAvailable")}
+for name in ("iPhone 17e","iPhone 18 Pro"):
+    if phones.get(name) in available:
+        print(phones[name])
+        break
+else:
+    sys.exit("No compatible smaller phone")
+PY
+)
+  fi
+''' + anchor, 1)
+anchor = "    probe home-button axe"
+require(driver.count(anchor) == 1, "Unexpected Home probe")
+driver = driver.replace(anchor, r'''    # AXe 2.4.1 ordinary batch opens the input session even for sleep.
+    # Send no input here. Require a successful start before the single Home.
+    if (( failed != 0 )); then exit 1; fi
+    probe broker-sleep axe batch --udid "$id" --step 'sleep 1'
+    if (( failed != 0 )); then exit 1; fi
+''' + anchor, 1)
 # Preserve every upstream line, in order, including its own strict activation,
 # screenshot, AXe, display, resolver, native helper, and failure checks.
 lines = iter(driver.splitlines())
