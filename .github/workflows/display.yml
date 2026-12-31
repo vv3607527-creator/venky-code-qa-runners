@@ -7,7 +7,7 @@ on:
         type: choice
         required: true
         default: both
-        options: [both, agent, max, fold, hubmax, hubfold]
+        options: [both, agent, max, fold, hubmax, hubfold, indexed, indexedhub]
 permissions:
   contents: read
 jobs:
