@@ -78,7 +78,7 @@ import json,os,sys
 data=json.load(open(sys.argv[1]))
 available={t["identifier"] for t in data["devicetypes"]}
 phones={d["name"]:d.get("deviceTypeIdentifier") for d in data["devices"][sys.argv[2]] if d.get("isAvailable")}
-profiles = ("iPhone 18 Pro Max",) if os.environ.get("QA_PROFILE") == "max" else ("iPhone 17e","iPhone 18 Pro")
+profiles = ("iPhone 18 Pro Max",) if os.environ.get("QA_PROFILE") in ("max", "hubmax") else ("iPhone 17e","iPhone 18 Pro")
 for name in profiles:
     if phones.get(name) in available:
         print(phones[name])
@@ -137,6 +137,16 @@ if [[ $RUNNER_OS == macOS ]]; then
   test "$failed" = 0
   test "$DEVELOPER_DIR" = "/Applications/Xcode_27.2.app/Contents/Developer"
   [[ "$family" == phone || "$family" == duo ]]
+  # Select the original upstream GUI arm only on explicit hosted controls.
+  # Keep device selection, indexing, mandatory probes and case identical.
+  case "$QA_PROFILE" in
+    hubmax|hubfold)
+      if [[ $QA_PROFILE == hubmax ]]; then test "$family" = phone; else test "$family" = duo; fi
+      test -d "${developer%/Contents/Developer}/Contents/Applications/DeviceHub.app"
+      LAB=sim-isolated
+      echo "HOST_UI selected the bundled Xcode Device Hub on this worker"
+      ;;
+  esac
   echo "RESUME_STAGE matched Xcode and previously booted $family"
 ''' + driver[where:]
 require('  trap cleanup EXIT' in second, "No cleanup")
