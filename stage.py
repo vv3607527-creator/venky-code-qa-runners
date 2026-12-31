@@ -116,9 +116,22 @@ first = driver[:where] + r'''
     if [[ $family == duo ]]; then declare -p test_id test_exe; fi
   } > "$RUNNER_TEMP/boot-state.sh"
   echo "BOOT_STAGE original boot passed. Observe guest indexing without AXe."
-  for sample in 1 2 3 4 5; do
+  # A cold 27.2 Duo can still be indexing after the first five samples.
+  # Compare a nine-sample startup within the same 14-minute first-boot step.
+  # The load gate, probe budgets and live test run as before in the next step.
+  samples=5
+  if [[ $QA_PROFILE == indexed || $QA_PROFILE == indexedhub ]]; then
+    test "$family" = duo
+    samples=9
+  fi
+  echo "INDEX_PROFILE observations=$samples"
+  for ((sample=1; sample<=samples; sample++)); do
     sleep 60
     /usr/bin/uptime | sed -E 's/^.*load averages?:/Indexing load:/'
+    if [[ $samples == 9 ]]; then
+      sysctl vm.swapusage
+      ps -A -o state= | awk '{n[substr($1,1,1)]++} END {print "SCHED runnable", n["R"]+0, "waiting", n["U"]+0}'
+    fi
   done
   # The next stage reinstalls the original EXIT handler on this same host.
   trap - EXIT
@@ -140,7 +153,7 @@ if [[ $RUNNER_OS == macOS ]]; then
   # Select the original upstream GUI arm only on explicit hosted controls.
   # Keep device selection, indexing, mandatory probes and case identical.
   case "$QA_PROFILE" in
-    hubmax|hubfold)
+    hubmax|hubfold|indexedhub)
       if [[ $QA_PROFILE == hubmax ]]; then test "$family" = phone; else test "$family" = duo; fi
       test -d "${developer%/Contents/Developer}/Contents/Applications/DeviceHub.app"
       LAB=sim-isolated
