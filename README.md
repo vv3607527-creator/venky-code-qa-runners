@@ -14,7 +14,7 @@ The workflows are intentionally manual. Each check uses the exact candidate SHA.
 
 **[All four live Xcode cases have now passed at least once across the tested runtimes.](FOLLOWUP.md)** The follow-up includes the iPhone agent result, independent foreground checks and the seven package links. Release remains blocked. The older runs below are retained for comparison.
 
-The [display workflow](https://github.com/vv3607527-creator/venky-code-qa-runners/actions/workflows/display.yml) uses Xcode 27.2. Select `agent` for the smaller phone, `max` for the iPhone 18 Pro Max, `fold` for the Duo or `both` for the smaller phone and Duo. Use `hubmax` or `hubfold` to open the bundled Device Hub on the runner after boot and indexing. The stock Windows controls use `desktop` and `launcher`.
+The [display workflow](https://github.com/vv3607527-creator/venky-code-qa-runners/actions/workflows/display.yml) uses Xcode 27.2. Select `agent` for the smaller phone, `max` for the iPhone 18 Pro Max, `fold` for the Duo or `both` for the smaller phone and Duo. Use `hubmax` or `hubfold` to open the bundled Device Hub on the runner after boot and indexing. Select `indexed` or `indexedhub` for the nine-sample Duo startup, respectively without or with Device Hub. Both retain the original boot, load, service and live deadlines. The stock Windows controls use `desktop` and `launcher`.
 
 ## Reproducing the checks
 
