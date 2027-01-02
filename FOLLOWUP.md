@@ -1,4 +1,4 @@
-# Phase 7 native verification · 30–31 December 2026 UTC
+# Phase 7 native verification · 30 December 2026 – 2 January 2027 UTC
 
 **All four live Apple cases have passed at least once across the tested runtimes. Production remains blocked.** The results below distinguish a simulator or desktop that could not start a test from a failed assertion in VENKY Code. [Earlier hosted results](README.md) include the three original Apple cases that passed at least once and Windows terminal and registration evidence.
 
@@ -19,7 +19,7 @@ The independent control reproduced the same obstruction. A local focus indicator
 
 ## Xcode 27.2
 
-The [display workflow](https://github.com/vv3607527-creator/venky-code-qa-runners/actions/workflows/display.yml) uses standard Apple silicon workers with Xcode 27.2 (27B52). It checks source integrity, precompiles the pinned test binary and waits through five minutes of guest indexing before the load check. Each preflight here requires one-minute load below 10, all original service checks and successful mandatory input. The upstream deadlines stay at 240 seconds for boot, 40 seconds per service, 480 seconds for the case, eight seconds for General and four seconds from fold to first frame in each direction.
+The [display workflow](https://github.com/vv3607527-creator/venky-code-qa-runners/actions/workflows/display.yml) uses standard Apple silicon workers with Xcode 27.2 (27B52). It checks source integrity, precompiles the pinned test binary and samples the initial guest load five times at one-minute intervals, or nine times in the two indexing comparisons. Both variants retain the same 14-minute first-boot budget and 15-minute load check. Each preflight here requires one-minute load below 10, all original service checks and successful mandatory input. The upstream deadlines stay at 240 seconds for boot, 40 seconds per service, 480 seconds for the case, eight seconds for General and four seconds from fold to first frame in each direction.
 
 ### Initial display checks
 
@@ -35,7 +35,9 @@ The [second setup](https://github.com/vv3607527-creator/venky-code-qa-runners/bl
 - [Duo on 24B91016s](https://github.com/vv3607527-creator/venky-code-qa-runners/actions/runs/52779636507/job/163410978187) reached load 9.63. CoreDevice returned success in 12 seconds, but the added QA parser could not decode its combined diagnostic log. This was a harness error before the live case. [The correction](https://github.com/vv3607527-creator/venky-code-qa-runners/commit/46199ec4cad1bc7e35b7273cebf119b10e94ad6e) requests a separate JSON output file. No VENKY Code source changed.
 - **[18 Pro Max with Device Hub passed](https://github.com/vv3607527-creator/venky-code-qa-runners/actions/runs/52973235026/job/164014109515)** on 31 December. The same iOS 27.2 build and AXe version reached load 7.68. After the optional first AXe read failed, every mandatory check succeeded. Broker preparation took four seconds and Home one second. The native agent case passed in 36.62 seconds and the source check passed. This is a second phone profile with a live pass. Different hosted workers prevent attributing the change solely to Device Hub.
 - [Corrected headless Duo](https://github.com/vv3607527-creator/venky-code-qa-runners/actions/runs/52798787199/job/164013702449) passed 29 unit tests and built the signed simulator helper on 31 December. Load peaked above 700 during indexing and was still 41.52 at the end of the observation period. It stopped before the new panel check and live test.
-- [Duo with Device Hub](https://github.com/vv3607527-creator/venky-code-qa-runners/actions/runs/52977567989/job/164028542612) is running on a fresh worker. It has no live result yet.
+- [Duo with Device Hub](https://github.com/vv3607527-creator/venky-code-qa-runners/actions/runs/52977567989/job/164028542612) reached load 23.35 at the deadline. It also passed 29 unit tests and the helper preparation but did not enter the live case.
+- [Nine indexing samples without Device Hub](https://github.com/vv3607527-creator/venky-code-qa-runners/actions/runs/52982312287/job/164044228386) reached 11.24 at the end of the load check. This still exceeded the threshold of 10. No frame timings were measured.
+- The [matching Device Hub comparison](https://github.com/vv3607527-creator/venky-code-qa-runners/actions/runs/53249910667/job/164904569658) is in progress. Its outcome is pending.
 
 ## Related checks on the candidate
 
